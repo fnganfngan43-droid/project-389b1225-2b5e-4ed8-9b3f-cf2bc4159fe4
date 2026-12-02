@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Save, X, ArrowLeftRight, ArrowDown } from 'lucide-react';
+import { Save, X, ArrowLeftRight } from 'lucide-react';
 
 import { toast } from 'sonner';
 import { useDuplicateReferenceCheck } from '@/hooks/useDuplicateReferenceCheck';
@@ -50,10 +50,42 @@ export function CurrencyExchangeScreen() {
     toAmount: '',
     toCurrency: '',
     toReference: '',
+    rate: '',
   });
 
   const fromAccounts = accounts.filter(a => a.groupName === formData.fromGroupName);
   const toAccounts = accounts.filter(a => a.groupName === formData.toGroupName);
+
+  const fmt = (n: number) => (isFinite(n) && n > 0 ? String(Math.round(n * 1e6) / 1e6) : '');
+  const rateOf = (sym: string) => currencies.find(c => c.symbol === sym)?.exchangeRate || 0;
+  // Rate = larger currency rate / smaller currency rate
+  const autoRate = (from: string, to: string) => {
+    const a = rateOf(from), b = rateOf(to);
+    if (!a || !b) return 0;
+    return Math.max(a, b) / Math.min(a, b);
+  };
+  const updateCurrency = (field: 'fromCurrency' | 'toCurrency', val: string) => {
+    setFormData(prev => {
+      const next = { ...prev, [field]: val };
+      const r = autoRate(next.fromCurrency, next.toCurrency);
+      const amt = parseFloat(next.fromAmount);
+      return { ...next, rate: fmt(r), toAmount: r && amt ? fmt(amt * r) : next.toAmount };
+    });
+  };
+  const updateFromAmount = (val: string) => {
+    setFormData(prev => {
+      const r = parseFloat(prev.rate);
+      const amt = parseFloat(val);
+      return { ...prev, fromAmount: val, toAmount: r && amt ? fmt(amt * r) : prev.toAmount };
+    });
+  };
+  const updateToAmount = (val: string) => {
+    setFormData(prev => {
+      const amt = parseFloat(prev.fromAmount);
+      const to = parseFloat(val);
+      return { ...prev, toAmount: val, rate: amt && to ? fmt(to / amt) : prev.rate };
+    });
+  };
 
   const performSave = () => {
     if (editingExchange) {
@@ -69,7 +101,7 @@ export function CurrencyExchangeScreen() {
         toAmount: parseFloat(formData.toAmount),
         toCurrency: formData.toCurrency,
         reference: formData.fromReference,
-        description: `مبتاع بقيمة ${formData.toAmount} ${formData.toCurrency} بصرف ${formData.fromCurrency}`,
+        description: formData.toReference || `مبتاع بقيمة ${formData.toAmount} ${formData.toCurrency} بصرف ${formData.fromCurrency}`,
       });
       toast.success('تم تحديث عملية الصرف بنجاح');
     } else {
@@ -85,7 +117,7 @@ export function CurrencyExchangeScreen() {
         toAmount: parseFloat(formData.toAmount),
         toCurrency: formData.toCurrency,
         reference: formData.fromReference,
-        description: `مبتاع بقيمة ${formData.toAmount} ${formData.toCurrency} بصرف ${formData.fromCurrency}`,
+        description: formData.toReference || `مبتاع بقيمة ${formData.toAmount} ${formData.toCurrency} بصرف ${formData.fromCurrency}`,
       });
       toast.success('تم حفظ عملية الصرف بنجاح');
     }
@@ -123,6 +155,7 @@ export function CurrencyExchangeScreen() {
         toAmount: selectedExchange.toAmount.toString(),
         toCurrency: selectedExchange.toCurrency,
         toReference: '',
+        rate: selectedExchange.fromAmount ? fmt(selectedExchange.toAmount / selectedExchange.fromAmount) : '',
       });
       setIsAdding(true);
     }
@@ -152,6 +185,7 @@ export function CurrencyExchangeScreen() {
       toAmount: '',
       toCurrency: '',
       toReference: '',
+      rate: '',
     });
     setIsAdding(false);
     setEditingExchange(null);
@@ -261,98 +295,64 @@ export function CurrencyExchangeScreen() {
             </div>
 
             {/* FROM Section */}
-            <div className="bg-destructive/5 p-4 rounded-xl border border-destructive/20">
-              <p className="text-sm font-semibold text-destructive mb-3">الطرف المحول منه (دائن)</p>
-              <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <SubAccountFields
- subAccountName={formData.fromGroupName}
- analyticName={formData.fromAccountName}
- onChange={({ subAccountName, analyticName }) => setFormData(prev => ({ ...prev, fromGroupName: subAccountName, fromAccountName: analyticName }))}
- />
+            <div className="bg-primary/5 p-4 rounded-xl border border-primary/20">
+              <p className="text-sm font-semibold text-primary mb-3">الطرف المحول منه</p>
+              <div className="grid grid-cols-2 gap-3">
+                <SubAccountFields
+                  subAccountName={formData.fromGroupName}
+                  analyticName={formData.fromAccountName}
+                  onChange={({ subAccountName, analyticName }) => setFormData(prev => ({ ...prev, fromGroupName: subAccountName, fromAccountName: analyticName, toGroupName: subAccountName, toAccountName: analyticName }))}
+                />
+                <div>
+                  <label className="text-sm text-muted-foreground mb-1 block">المبلغ (بعملة المصدر)</label>
+                  <Input type="number" value={formData.fromAmount} onChange={(e) => updateFromAmount(e.target.value)} placeholder="0" className="text-left" dir="ltr" />
                 </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="text-sm text-muted-foreground mb-1 block">المبلغ</label>
-                    <Input
-                      type="number"
-                      value={formData.fromAmount}
-                      onChange={(e) => setFormData(prev => ({ ...prev, fromAmount: e.target.value }))}
-                      placeholder="0"
-                      className="text-left"
-                      dir="ltr"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-sm text-muted-foreground mb-1 block">رمز العملة</label>
-                    <Select 
-                      value={formData.fromCurrency} 
-                      onValueChange={(val) => setFormData(prev => ({ ...prev, fromCurrency: val }))}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="العملة" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {currencies.map(curr => (
-                          <SelectItem key={curr.id} value={curr.symbol}>
-                            {curr.symbol}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                <div>
+                  <label className="text-sm text-muted-foreground mb-1 block">من عملة</label>
+                  <Select value={formData.fromCurrency} onValueChange={(val) => updateCurrency('fromCurrency', val)}>
+                    <SelectTrigger><SelectValue placeholder="من عملة" /></SelectTrigger>
+                    <SelectContent>
+                      {currencies.map(curr => (<SelectItem key={curr.id} value={curr.symbol}>{curr.symbol}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
                 </div>
-              </div>
-            </div>
-
-            {/* Arrow divider */}
-            <div className="flex justify-center">
-              <div className="w-10 h-10 rounded-full bg-primary flex items-center justify-center shadow-glow">
-                <ArrowDown className="w-5 h-5 text-primary-foreground" />
+                <div>
+                  <label className="text-sm text-muted-foreground mb-1 block">إلى عملة</label>
+                  <Select value={formData.toCurrency} onValueChange={(val) => updateCurrency('toCurrency', val)}>
+                    <SelectTrigger><SelectValue placeholder="إلى عملة" /></SelectTrigger>
+                    <SelectContent>
+                      {currencies.map(curr => (<SelectItem key={curr.id} value={curr.symbol}>{curr.symbol}</SelectItem>))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm text-muted-foreground mb-1 block">سعر الصرف</label>
+                  <Input value={formData.rate} readOnly placeholder="سعر الصرف" className="text-left bg-secondary" dir="ltr" />
+                </div>
+                <div className="col-span-2">
+                  <label className="text-sm text-muted-foreground mb-1 block">البيان</label>
+                  <Input value={formData.fromReference} onChange={(e) => setFormData(prev => ({ ...prev, fromReference: e.target.value }))} placeholder="البيان" />
+                </div>
               </div>
             </div>
 
             {/* TO Section */}
-            <div className="bg-success/5 p-4 rounded-xl border border-success/20">
-              <p className="text-sm font-semibold text-success mb-3">الطرف المحول إليه (مدين)</p>
+            <div className="bg-accent/10 p-4 rounded-xl border border-accent/30">
+              <p className="text-sm font-semibold text-primary mb-3">الطرف المحول إليه</p>
               <div className="space-y-3">
-                <div className="grid grid-cols-2 gap-3">
-                  <SubAccountFields
- subAccountName={formData.toGroupName}
- analyticName={formData.toAccountName}
- onChange={({ subAccountName, analyticName }) => setFormData(prev => ({ ...prev, toGroupName: subAccountName, toAccountName: analyticName }))}
- />
+                <div>
+                  <label className="text-sm text-muted-foreground mb-1 block">الحساب</label>
+                  <Input value={formData.toAccountName} readOnly placeholder="الحساب" className="bg-secondary" />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-sm text-muted-foreground mb-1 block">المبلغ</label>
-                    <Input
-                      type="number"
-                      value={formData.toAmount}
-                      onChange={(e) => setFormData(prev => ({ ...prev, toAmount: e.target.value }))}
-                      placeholder="0"
-                      className="text-left"
-                      dir="ltr"
-                    />
+                    <label className="text-sm text-muted-foreground mb-1 block">المبلغ (بعملة الوجهة)</label>
+                    <Input type="number" value={formData.toAmount} onChange={(e) => updateToAmount(e.target.value)} placeholder="0" className="text-left" dir="ltr" />
                   </div>
-                  <div>
-                    <label className="text-sm text-muted-foreground mb-1 block">رمز العملة</label>
-                    <Select 
-                      value={formData.toCurrency} 
-                      onValueChange={(val) => setFormData(prev => ({ ...prev, toCurrency: val }))}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="العملة" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {currencies.map(curr => (
-                          <SelectItem key={curr.id} value={curr.symbol}>
-                            {curr.symbol}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                </div>
+                <div>
+                  <label className="text-sm text-muted-foreground mb-1 block">البيان</label>
+                  <Input value={formData.toReference} onChange={(e) => setFormData(prev => ({ ...prev, toReference: e.target.value }))} placeholder="البيان" />
                 </div>
               </div>
             </div>
