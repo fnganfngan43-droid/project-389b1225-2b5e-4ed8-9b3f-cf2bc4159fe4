@@ -20,6 +20,7 @@ import { useDuplicateReferenceCheck } from '@/hooks/useDuplicateReferenceCheck';
 import { DuplicateReferenceDialog } from '@/components/DuplicateReferenceDialog';
 
 import { CurrencyExchange } from '@/types/accounting';
+import { buildExchangeDescriptions } from '@/utils/exchangeDescriptions';
 
 export function CurrencyExchangeScreen() {
   const { accounts, groups, currencies, currencyExchanges, addCurrencyExchange, updateCurrencyExchange, deleteCurrencyExchange } = useAccounting();
@@ -28,6 +29,7 @@ export function CurrencyExchangeScreen() {
   const [isAdding, setIsAdding] = useState(false);
   const [selectedExchange, setSelectedExchange] = useState<CurrencyExchange | null>(null);
   const [editingExchange, setEditingExchange] = useState<CurrencyExchange | null>(null);
+  const [fromRefEdited, setFromRefEdited] = useState(false);
 
   const filteredExchanges = currencyExchanges.filter(e => 
     e.fromAccountName.includes(searchTerm) || 
@@ -64,26 +66,39 @@ export function CurrencyExchangeScreen() {
     if (!a || !b) return 0;
     return Math.max(a, b) / Math.min(a, b);
   };
+  const currencyName = (sym: string) => currencies.find(c => c.symbol === sym)?.name || sym;
+  // البيان التلقائي لطرفي العملية: مبتاع / وارد شراء
+  const withDescriptions = (next: typeof formData) => ({
+    ...next,
+    ...buildExchangeDescriptions({
+      fromAmount: next.fromAmount,
+      toAmount: next.toAmount,
+      fromCurrency: next.fromCurrency,
+      toCurrency: next.toCurrency,
+      rate: next.rate,
+      currencyName,
+    }),
+  });
   const updateCurrency = (field: 'fromCurrency' | 'toCurrency', val: string) => {
     setFormData(prev => {
       const next = { ...prev, [field]: val };
       const r = autoRate(next.fromCurrency, next.toCurrency);
       const amt = parseFloat(next.fromAmount);
-      return { ...next, rate: fmt(r), toAmount: r && amt ? fmt(amt * r) : next.toAmount };
+      return withDescriptions({ ...next, rate: fmt(r), toAmount: r && amt ? fmt(amt * r) : next.toAmount });
     });
   };
   const updateFromAmount = (val: string) => {
     setFormData(prev => {
       const r = parseFloat(prev.rate);
       const amt = parseFloat(val);
-      return { ...prev, fromAmount: val, toAmount: r && amt ? fmt(amt * r) : prev.toAmount };
+      return withDescriptions({ ...prev, fromAmount: val, toAmount: r && amt ? fmt(amt * r) : prev.toAmount });
     });
   };
   const updateToAmount = (val: string) => {
     setFormData(prev => {
       const amt = parseFloat(prev.fromAmount);
       const to = parseFloat(val);
-      return { ...prev, toAmount: val, rate: amt && to ? fmt(to / amt) : prev.rate };
+      return withDescriptions({ ...prev, toAmount: val, rate: amt && to ? fmt(to / amt) : prev.rate });
     });
   };
 
@@ -101,7 +116,7 @@ export function CurrencyExchangeScreen() {
         toAmount: parseFloat(formData.toAmount),
         toCurrency: formData.toCurrency,
         reference: formData.fromReference,
-        description: formData.toReference || `مبتاع بقيمة ${formData.toAmount} ${formData.toCurrency} بصرف ${formData.fromCurrency}`,
+        description: formData.toReference || 'صرف عملة',
       });
       toast.success('تم تحديث عملية الصرف بنجاح');
     } else {
@@ -117,7 +132,7 @@ export function CurrencyExchangeScreen() {
         toAmount: parseFloat(formData.toAmount),
         toCurrency: formData.toCurrency,
         reference: formData.fromReference,
-        description: formData.toReference || `مبتاع بقيمة ${formData.toAmount} ${formData.toCurrency} بصرف ${formData.fromCurrency}`,
+        description: formData.toReference || 'صرف عملة',
       });
       toast.success('تم حفظ عملية الصرف بنجاح');
     }
@@ -130,7 +145,7 @@ export function CurrencyExchangeScreen() {
       return;
     }
 
-    const refsToCheck = formData.fromReference ? [formData.fromReference] : [];
+    const refsToCheck = fromRefEdited && formData.fromReference ? [formData.fromReference] : [];
     const existingRefs = currencyExchanges
       .filter(e => e.id !== editingExchange?.id)
       .map(e => e.reference).filter(Boolean) as string[];
@@ -157,6 +172,7 @@ export function CurrencyExchangeScreen() {
         toReference: '',
         rate: selectedExchange.fromAmount ? fmt(selectedExchange.toAmount / selectedExchange.fromAmount) : '',
       });
+      setFromRefEdited(false);
       setIsAdding(true);
     }
   };
@@ -189,6 +205,7 @@ export function CurrencyExchangeScreen() {
     });
     setIsAdding(false);
     setEditingExchange(null);
+    setFromRefEdited(false);
   };
 
   const columns = [
@@ -331,7 +348,7 @@ export function CurrencyExchangeScreen() {
                 </div>
                 <div className="col-span-2">
                   <label className="text-sm text-muted-foreground mb-1 block">البيان</label>
-                  <Input value={formData.fromReference} onChange={(e) => setFormData(prev => ({ ...prev, fromReference: e.target.value }))} placeholder="البيان" />
+                  <Input value={formData.fromReference} onChange={(e) => { setFromRefEdited(true); setFormData(prev => ({ ...prev, fromReference: e.target.value })); }} placeholder="البيان" />
                 </div>
               </div>
             </div>
