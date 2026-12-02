@@ -20,6 +20,12 @@ export interface Currency {
   id: string;
   name: string;
   symbol: string;
+  fractionName?: string;
+  currencyType?: 'local' | 'foreign';
+  exchangeRate?: number;
+  upperLimit?: number;
+  lowerLimit?: number;
+  inventoryCurrencyId?: string;
 }
 
 export interface Governorate {

@@ -7,18 +7,22 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
-import { Save, X, Coins } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Save, Coins, Warehouse } from 'lucide-react';
 import { toast } from 'sonner';
+
+const emptyForm = {
+  name: '', symbol: '', fractionName: '', currencyType: 'local' as 'local' | 'foreign',
+  exchangeRate: '1', upperLimit: '', lowerLimit: '', inventoryCurrencyId: '',
+};
 
 export function CurrencyManagementScreen() {
   const { currencies, addCurrency, updateCurrency, deleteCurrency, accounts, vouchers, openingBalances, invoices, currencyExchanges } = useAccounting();
   const [searchTerm, setSearchTerm] = useState('');
   const [isAdding, setIsAdding] = useState(false);
   const [selectedCurrency, setSelectedCurrency] = useState<Currency | null>(null);
-  const [formData, setFormData] = useState({
-    name: '',
-    symbol: '',
-  });
+  const [formData, setFormData] = useState(emptyForm);
 
   const filteredCurrencies = currencies.filter(currency =>
     currency.name.includes(searchTerm) ||
@@ -26,7 +30,7 @@ export function CurrencyManagementScreen() {
   );
 
   const resetForm = () => {
-    setFormData({ name: '', symbol: '' });
+    setFormData({ ...emptyForm });
     setIsAdding(false);
     setSelectedCurrency(null);
   };
@@ -46,17 +50,21 @@ export function CurrencyManagementScreen() {
       return;
     }
 
+    const currencyData = {
+      name: formData.name.trim(),
+      symbol: formData.symbol.trim(),
+      fractionName: formData.fractionName.trim(),
+      currencyType: formData.currencyType,
+      exchangeRate: Number(formData.exchangeRate),
+      upperLimit: formData.upperLimit === '' ? undefined : Number(formData.upperLimit),
+      lowerLimit: formData.lowerLimit === '' ? undefined : Number(formData.lowerLimit),
+      inventoryCurrencyId: formData.inventoryCurrencyId || undefined,
+    };
     if (selectedCurrency) {
-      updateCurrency(selectedCurrency.id, {
-        name: formData.name.trim(),
-        symbol: formData.symbol.trim(),
-      });
+      updateCurrency(selectedCurrency.id, currencyData);
       toast.success('تم تعديل العملة بنجاح');
     } else {
-      addCurrency({
-        name: formData.name.trim(),
-        symbol: formData.symbol.trim(),
-      });
+      addCurrency(currencyData);
       toast.success('تم إضافة العملة بنجاح');
     }
     resetForm();
@@ -67,6 +75,12 @@ export function CurrencyManagementScreen() {
       setFormData({
         name: selectedCurrency.name,
         symbol: selectedCurrency.symbol,
+        fractionName: selectedCurrency.fractionName ?? '',
+        currencyType: selectedCurrency.currencyType ?? 'local',
+        exchangeRate: String(selectedCurrency.exchangeRate ?? 1),
+        upperLimit: selectedCurrency.upperLimit === undefined ? '' : String(selectedCurrency.upperLimit),
+        lowerLimit: selectedCurrency.lowerLimit === undefined ? '' : String(selectedCurrency.lowerLimit),
+        inventoryCurrencyId: selectedCurrency.inventoryCurrencyId ?? '',
       });
       setIsAdding(true);
     }
@@ -127,23 +141,22 @@ export function CurrencyManagementScreen() {
         onDelete={selectedCurrency ? handleDelete : undefined}
       />
 
-      {isAdding && (
-        <Card className="glass-card">
-          <CardHeader className="pb-4">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <Coins className="w-5 h-5 text-primary" />
-              {selectedCurrency ? 'تعديل عملة' : 'إضافة عملة جديدة'}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <Dialog open={isAdding} onOpenChange={(open) => { if (!open) resetForm(); }}>
+        <DialogContent dir="rtl" aria-describedby={undefined} className="w-[calc(100%-1.5rem)] max-w-xl max-h-[90dvh] overflow-y-auto p-0 gap-0 rounded-lg [&>button]:right-auto [&>button]:left-4 [&>button]:text-primary-foreground">
+          <DialogHeader className="bg-primary text-primary-foreground px-6 py-5 border-b border-border">
+            <DialogTitle className="text-right tracking-normal pr-0 pl-8">
+              {selectedCurrency ? 'تعديل عملة' : 'إضافة عملة'}
+            </DialogTitle>
+          </DialogHeader>
+          <form className="p-4 sm:p-6" onSubmit={(event) => { event.preventDefault(); handleSave(); }}>
+            <div className="grid grid-cols-2 gap-x-3 sm:gap-x-5 gap-y-4 [&>div]:min-w-0">
               <div className="space-y-2">
                 <Label htmlFor="currencyName">اسم العملة</Label>
                 <Input
                   id="currencyName"
+                  required
                   value={formData.name}
                   onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-                  placeholder="مثال: ريال يمني"
                   className="text-right"
                 />
               </div>
@@ -151,26 +164,58 @@ export function CurrencyManagementScreen() {
                 <Label htmlFor="currencySymbol">رمز العملة</Label>
                 <Input
                   id="currencySymbol"
+                  required
                   value={formData.symbol}
                   onChange={(e) => setFormData(prev => ({ ...prev, symbol: e.target.value }))}
-                  placeholder="مثال: ر.ي"
                   className="text-right"
                 />
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="currencyFraction">الفكة</Label>
+                <Input id="currencyFraction" value={formData.fractionName} onChange={(e) => setFormData(prev => ({ ...prev, fractionName: e.target.value }))} placeholder="مثل: فلس، سنت" className="text-right" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="currencyType">نوع العملة</Label>
+                <Select dir="rtl" value={formData.currencyType} onValueChange={(value) => {
+                  if (value !== 'local' && value !== 'foreign') return;
+                  setFormData(prev => ({ ...prev, currencyType: value, exchangeRate: value === 'local' ? '1' : prev.exchangeRate }));
+                }}>
+                  <SelectTrigger id="currencyType"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="local">محلية</SelectItem><SelectItem value="foreign">أجنبية</SelectItem></SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="currencyRate">سعر الصرف</Label>
+                <Input id="currencyRate" type="number" step="any" required readOnly={formData.currencyType === 'local'} value={formData.exchangeRate} onChange={(e) => setFormData(prev => ({ ...prev, exchangeRate: e.target.value }))} className={`text-right ${formData.currencyType === 'local' ? 'bg-muted text-muted-foreground' : ''}`} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="currencyUpperLimit">الحد الأعلى</Label>
+                <Input id="currencyUpperLimit" type="number" step="any" value={formData.upperLimit} onChange={(e) => setFormData(prev => ({ ...prev, upperLimit: e.target.value }))} className="text-right" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="currencyLowerLimit">الحد الأدنى</Label>
+                <Input id="currencyLowerLimit" type="number" step="any" value={formData.lowerLimit} onChange={(e) => setFormData(prev => ({ ...prev, lowerLimit: e.target.value }))} className="text-right" />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="inventoryCurrency">عملة المخزون</Label>
+                <Select dir="rtl" value={formData.inventoryCurrencyId || 'none'} onValueChange={(value) => setFormData(prev => ({ ...prev, inventoryCurrencyId: value === 'none' ? '' : value }))}>
+                  <SelectTrigger id="inventoryCurrency"><SelectValue placeholder="اختيار" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none"><span className="flex items-center gap-2"><Warehouse className="w-4 h-4" />اختيار</span></SelectItem>
+                    {currencies.map(currency => <SelectItem key={currency.id} value={currency.id}>{currency.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
-            <div className="flex gap-2 mt-6">
-              <Button onClick={handleSave} className="gradient-primary">
+            <div className="mt-6">
+              <Button type="submit" className="w-full">
                 <Save className="w-4 h-4 ml-2" />
                 حفظ
               </Button>
-              <Button variant="outline" onClick={resetForm}>
-                <X className="w-4 h-4 ml-2" />
-                إلغاء
-              </Button>
             </div>
-          </CardContent>
-        </Card>
-      )}
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Card className="flex-1 flex flex-col overflow-hidden glass-card">
         <CardHeader className="py-3">
