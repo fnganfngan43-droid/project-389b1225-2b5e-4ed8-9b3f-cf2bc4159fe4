@@ -5,6 +5,7 @@ export interface InvoiceLine {
   itemNumber: string;
   itemName: string;
   unit: string;
+  warehouse?: string;
   stock: number;
   qty: number;
   unitCost: number; // in invoice currency

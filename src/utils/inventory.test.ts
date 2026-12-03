@@ -18,3 +18,13 @@ describe('inventory', () => {
     assert.equal(m.at(-1)!.balance, 120 - 30 + 5);
   });
 });
+
+import { stockByWarehouse as sbw } from './inventory';
+describe('stockByWarehouse', () => {
+  it('subtracts sales from the chosen warehouse only', () => {
+    const item = { id: 'i', number: '1', name: 'x', mainGroupId: '', subGroupId: '', detailGroupId: '', units: [{ unit: 'حبة', pack: 1, level: 'أصغر مستوى' as const }] };
+    const openings = [{ id: 'o', number: '1', date: '2026-01-01', warehouse: 'A', currency: '', rate: 1, reference: '', description: '', lines: [{ id: 'l', itemNumber: '1', itemName: 'x', unit: 'حبة', warehouse: 'A', qty: 10, unitCost: 1 }, { id: 'm', itemNumber: '1', itemName: 'x', unit: 'حبة', warehouse: 'B', qty: 5, unitCost: 1 }] }];
+    const sales = [{ invoiceNumber: '1', date: '2026-01-02', lines: [{ itemNumber: '1', warehouse: 'A', unit: 'حبة', qty: 3, unitCost: 1, price: 2 }] }];
+    assert.deepEqual(sbw(item, openings, sales, ["A", "B"]), { A: 7, B: 5 });
+  });
+});

@@ -68,8 +68,8 @@ export function validateUnits(units: ItemUnit[]): string | null {
 }
 
 export interface Movement { docNumber: string; date: string; description: string; type: string; inQty: number; outQty: number; balance: number; unitCost: number; price: number }
-interface SalesLine { itemNumber: string; unit: string; qty: number; unitCost: number; price: number }
-interface SalesDoc { invoiceNumber: string; date: string; isReturn?: boolean; customerName?: string; payAccountName?: string; lines: SalesLine[] }
+interface SalesLine { itemNumber: string; warehouse?: string; unit: string; qty: number; unitCost: number; price: number }
+interface SalesDoc { id?: string; invoiceNumber: string; date: string; isReturn?: boolean; customerName?: string; payAccountName?: string; lines: SalesLine[] }
 
 /** Stock = opening + purchases + returns − sales. Quantities in the smallest unit. */
 export function itemMovements(item: Item, openings: OpeningStock[], sales: SalesDoc[], warehouse?: string): Movement[] {
@@ -78,7 +78,7 @@ export function itemMovements(item: Item, openings: OpeningStock[], sales: Sales
     const f = toBaseQty(item, l.unit, 1);
     raw.push({ docNumber: o.number, date: o.date, description: 'المخزون الافتتاحي', type: 'رصيد افتتاحي', inQty: l.qty * f, outQty: 0, unitCost: l.unitCost / f, price: 0 });
   }));
-  sales.forEach(s => s.lines.filter(l => l.itemNumber === item.number).forEach(l => {
+  sales.forEach(s => s.lines.filter(l => l.itemNumber === item.number && (!warehouse || l.warehouse === warehouse)).forEach(l => {
     const f = toBaseQty(item, l.unit, 1); const q = l.qty * f;
     raw.push({ docNumber: s.invoiceNumber, date: s.date, description: s.customerName || s.payAccountName || '', type: s.isReturn ? 'مرتجع مبيعات' : 'فاتورة مبيعات', inQty: s.isReturn ? q : 0, outQty: s.isReturn ? 0 : q, unitCost: l.unitCost / f, price: l.price / f });
   }));
@@ -87,3 +87,16 @@ export function itemMovements(item: Item, openings: OpeningStock[], sales: Sales
   return raw.map(m => { bal += m.inQty - m.outQty; return { ...m, balance: bal }; });
 }
 export function loadSalesDocs(): SalesDoc[] { try { return JSON.parse(localStorage.getItem('sales_invoices_v2') || '[]'); } catch { return []; } }
+
+/** Available quantity (smallest unit) per warehouse name. */
+export function stockByWarehouse(item: Item, openings: OpeningStock[], sales: SalesDoc[], warehouses: string[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  warehouses.forEach(w => { const m = itemMovements(item, openings, sales, w); out[w] = m.length ? m[m.length - 1].balance : 0; });
+  return out;
+}
+/** Weighted average opening cost for one smallest unit. */
+export function avgBaseCost(item: Item, openings: OpeningStock[]): number {
+  let q = 0, c = 0;
+  openings.forEach(o => o.lines.filter(l => l.itemNumber === item.number).forEach(l => { const f = toBaseQty(item, l.unit, 1); q += l.qty * f; c += l.qty * l.unitCost; }));
+  return q ? c / q : 0;
+}

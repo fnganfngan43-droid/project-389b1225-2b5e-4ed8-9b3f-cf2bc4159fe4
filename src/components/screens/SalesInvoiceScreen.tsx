@@ -9,6 +9,7 @@ import { escapeHtml } from '@/utils/htmlEscape';
 import { parseExcelFile } from '@/utils/excelImport';
 import { buildJournal, invoiceTotals, isBelowCost, lineTotal, InvoiceLine, PayType, SalesInvoiceDoc } from '@/utils/salesInvoice';
 import { toast } from 'sonner';
+import { useInventory, stockByWarehouse, avgBaseCost, unitFactors, Item } from '@/utils/inventory';
 
 const KEY = 'sales_invoices_v2';
 const load = (): SalesInvoiceDoc[] => { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } };
@@ -29,6 +30,33 @@ export function SalesInvoiceScreen({ isReturn = false, onClose }: Props) {
   const [showJournal, setShowJournal] = useState(false);
   const [menuLine, setMenuLine] = useState<string | null>(null);
   const [warn, setWarn] = useState<null | (() => void)>(null);
+  const [priceWarn, setPriceWarn] = useState<string | null>(null);
+  const { data: inv } = useInventory();
+  const whNames = inv.warehouses.map(w => w.name);
+  const whCode = (n?: string) => inv.warehouses.find(w => w.name === n)?.code || n || '';
+  const findItem = (num: string) => inv.items.find(i => i.number === num);
+  const otherSales = () => all.filter(i => i.id !== doc?.id);
+  const stockFor = (it: Item) => stockByWarehouse(it, inv.openings, otherSales(), whNames);
+  /** Fill number, name, unit, warehouse, stock and cost from the chosen item. */
+  const applyItem = (id: string, it: Item, unit?: string, wh?: string) => {
+    const u = unit || it.units[0]?.unit || '';
+    const f = unitFactors(it.units)[u] || 1;
+    const st = stockFor(it);
+    const line = doc?.lines.find(x => x.id === id);
+    const w = wh ?? (whNames.length === 1 ? whNames[0] : (line?.warehouse || ''));
+    const maxQ = w ? Math.floor((st[w] || 0) / f) : 0;
+    setLine(id, { itemNumber: it.number, itemName: it.name, unit: u, warehouse: w, stock: maxQ, unitCost: +(avgBaseCost(it, inv.openings) * f).toFixed(4), qty: w && line ? Math.min(line.qty, maxQ) : (line?.qty ?? 1) });
+  };
+  const pickItemText = (id: string, v: string) => {
+    const key = v.split(' - ')[0].trim();
+    const it = inv.items.find(i => i.number === key || i.name === v.trim() || `${i.number} - ${i.name}` === v);
+    if (it) applyItem(id, it); else setLine(id, { itemName: v, itemNumber: '' });
+  };
+  const setQty = (id: string, q: number) => {
+    const l = doc?.lines.find(x => x.id === id);
+    if (l && !isReturn && findItem(l.itemNumber) && l.warehouse && q > l.stock) { toast.error(`الكمية المتوفرة في المخزن ${l.stock} فقط`); q = l.stock; }
+    setLine(id, { qty: q });
+  };
 
   useEffect(() => { localStorage.setItem(KEY, JSON.stringify(all)); }, [all]);
 
@@ -162,11 +190,12 @@ export function SalesInvoiceScreen({ isReturn = false, onClose }: Props) {
           <datalist id="payList">{payEntities.map(e => <option key={e.id} value={e.entityNumber}>{e.entityName}</option>)}</datalist>
           <datalist id="payNames">{payEntities.map(e => <option key={e.id} value={e.entityName} />)}</datalist>
           <datalist id="custList">{customers.map(e => <option key={e.id} value={e.entityNumber}>{e.entityName}</option>)}</datalist>
+          <datalist id="itemsList">{inv.items.map(i => <option key={i.id} value={`${i.number} - ${i.name}`} />)}</datalist>
           <datalist id="custNames">{customers.map(e => <option key={e.id} value={e.entityName} />)}</datalist>
 
           <div className="overflow-auto border border-border rounded-md">
             <table className="text-[13px] border-collapse min-w-[900px] w-full">
-              <thead><tr>{['…', 'رقم الصنف', 'اسم الصنف', 'الوحدة', 'المخزون', 'الكمية', 'تكلفة الوحدة', 'سعر الوحدة', 'الخصم', 'الإجمالي'].map(h => <th key={h} className="sticky top-0 bg-[#87CEEB] text-black border border-border p-1 whitespace-nowrap">{h}</th>)}</tr></thead>
+              <thead><tr>{['…', 'الصنف', 'رقم الصنف', 'اسم الصنف', 'الوحدة', 'المخزون', 'الكمية', 'تكلفة الوحدة', 'سعر الوحدة', 'الخصم', 'الإجمالي'].map(h => <th key={h} className="sticky top-0 bg-[#87CEEB] text-black border border-border p-1 whitespace-nowrap">{h}</th>)}</tr></thead>
               <tbody>
                 {doc.lines.map(l => (
                   <tr key={l.id} className={isBelowCost(l) ? 'bg-destructive/10' : ''}>
@@ -179,13 +208,16 @@ export function SalesInvoiceScreen({ isReturn = false, onClose }: Props) {
                         </div>
                       )}
                     </td>
-                    <C v={l.itemNumber} on={v => setLine(l.id, { itemNumber: v })} />
-                    <C v={l.itemName} on={v => setLine(l.id, { itemName: v })} w="min-w-[140px]" />
-                    <C v={l.unit} on={v => setLine(l.id, { unit: v })} />
-                    <C v={l.stock} num on={v => setLine(l.id, { stock: +v || 0 })} />
-                    <C v={l.qty} num on={v => setLine(l.id, { qty: +v || 0 })} />
+                    <td className="border border-border p-0 min-w-[160px]"><input list="itemsList" aria-label="بحث الصنف" placeholder="ابحث برقم أو اسم" value={l.itemNumber ? `${l.itemNumber} - ${l.itemName}` : l.itemName} onChange={e => pickItemText(l.id, e.target.value)} className="w-full h-9 px-1 bg-transparent text-center outline-none" /></td>
+                    <td className="border border-border p-1 text-center bg-secondary/50">{l.itemNumber}</td>
+                    <td className="border border-border p-1 text-center bg-secondary/50 min-w-[120px]">{l.itemName}</td>
+                    {(() => { const it = findItem(l.itemNumber); const st = it ? stockFor(it) : {}; const f = it ? (unitFactors(it.units)[l.unit] || 1) : 1; return <>
+                      <td className="border border-border p-0 min-w-[80px]">{it ? <select aria-label="الوحدة" value={l.unit} onChange={e => applyItem(l.id, it, e.target.value, l.warehouse)} className="w-full h-9 bg-transparent">{it.units.map(u => <option key={u.unit} value={u.unit}>{u.unit}</option>)}</select> : <input value={l.unit} onChange={e => setLine(l.id, { unit: e.target.value })} className="w-full h-9 px-1 bg-transparent text-center outline-none" />}</td>
+                      <td className="border border-border p-0 min-w-[110px]">{it ? (whNames.length === 1 ? <div className="text-center p-1">{whCode(whNames[0])} ({l.stock})</div> : <select aria-label="المخزون" value={l.warehouse || ''} onChange={e => applyItem(l.id, it, l.unit, e.target.value)} className="w-full h-9 bg-transparent"><option value="">اختر</option>{whNames.map(w => <option key={w} value={w}>{whCode(w)} ({Math.floor((st[w] || 0) / f)})</option>)}</select>) : <div className="text-center p-1">-</div>}</td>
+                    </>; })()}
+                    <C v={l.qty} num on={v => setQty(l.id, +v || 0)} />
                     <C v={l.unitCost} num on={v => setLine(l.id, { unitCost: +v || 0 })} />
-                    <C v={l.price} num on={v => setLine(l.id, { price: +v || 0 })} />
+                    <td className="border border-border p-0 min-w-[70px]"><input type="number" aria-label="سعر الوحدة" value={l.price} onChange={e => setLine(l.id, { price: +e.target.value || 0 })} onBlur={() => { if (isBelowCost(l)) setPriceWarn(l.id); }} className="w-full h-9 px-1 bg-transparent text-center outline-none" /></td>
                     <C v={l.discount} num on={v => setLine(l.id, { discount: +v || 0 })} />
                     <td className="border border-border p-1 font-bold text-center">{lineTotal(l).toLocaleString()}</td>
                   </tr>
@@ -218,6 +250,16 @@ export function SalesInvoiceScreen({ isReturn = false, onClose }: Props) {
         </DialogContent>
       </Dialog>
 
+      <Dialog open={!!priceWarn} onOpenChange={o => !o && setPriceWarn(null)}>
+        <DialogContent dir="rtl">
+          <DialogHeader><DialogTitle>تنبيه</DialogTitle></DialogHeader>
+          <p>سعر البيع المدخل أقل من سعر التكلفة. هل تريد الاستمرار؟</p>
+          <DialogFooter className="gap-2">
+            <Button onClick={() => setPriceWarn(null)}>موافق</Button>
+            <Button variant="outline" onClick={() => { if (priceWarn) setLine(priceWarn, { price: 0 }); setPriceWarn(null); }}>إلغاء</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={!!warn} onOpenChange={o => !o && setWarn(null)}>
         <DialogContent dir="rtl">
           <DialogHeader><DialogTitle>تحذير</DialogTitle></DialogHeader>
