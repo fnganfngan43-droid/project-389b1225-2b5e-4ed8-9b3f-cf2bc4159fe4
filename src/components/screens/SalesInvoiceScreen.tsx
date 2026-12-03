@@ -37,6 +37,11 @@ export function SalesInvoiceScreen({ isReturn = false, onClose }: Props) {
   const findItem = (num: string) => inv.items.find(i => i.number === num);
   const otherSales = () => all.filter(i => i.id !== doc?.id);
   const stockFor = (it: Item) => stockByWarehouse(it, inv.openings, otherSales(), whNames);
+  /** Rate to local currency; local or missing rate counts as 1. */
+  const rateOf = (sym?: string) => { const c = currencies.find(x => x.symbol === sym || x.name === sym); return c && c.currencyType !== 'local' && c.exchangeRate ? c.exchangeRate : 1; };
+  /** Inventory cost currency: chosen warehouse, else the item's opening stock. */
+  const invCur = (it: Item, w?: string) => inv.warehouses.find(x => x.name === w)?.currency || inv.openings.find(o => o.lines.some(l => l.itemNumber === it.number))?.currency || '';
+  const costIn = (it: Item, u: string, w: string | undefined, cur: string) => { const f = unitFactors(it.units)[u] || 1; return +(avgBaseCost(it, inv.openings) * f * rateOf(invCur(it, w)) / rateOf(cur)).toFixed(4); };
   /** Fill number, name, unit, warehouse, stock and cost from the chosen item. */
   const applyItem = (id: string, it: Item, unit?: string, wh?: string) => {
     const u = unit || it.units[0]?.unit || '';
@@ -45,7 +50,7 @@ export function SalesInvoiceScreen({ isReturn = false, onClose }: Props) {
     const line = doc?.lines.find(x => x.id === id);
     const w = wh ?? (whNames.length === 1 ? whNames[0] : (line?.warehouse || ''));
     const maxQ = w ? Math.floor((st[w] || 0) / f) : 0;
-    setLine(id, { itemNumber: it.number, itemName: it.name, unit: u, warehouse: w, stock: maxQ, unitCost: +(avgBaseCost(it, inv.openings) * f).toFixed(4), qty: w && line ? Math.min(line.qty, maxQ) : (line?.qty ?? 1) });
+    setLine(id, { itemNumber: it.number, itemName: it.name, unit: u, warehouse: w, stock: maxQ, unitCost: costIn(it, u, w, doc?.currency || ''), qty: w && line ? Math.min(line.qty, maxQ) : (line?.qty ?? 1) });
   };
   const pickItemText = (id: string, v: string) => {
     const key = v.split(' - ')[0].trim();
@@ -178,7 +183,7 @@ export function SalesInvoiceScreen({ isReturn = false, onClose }: Props) {
             </>}
             {doc.payType === 'credit' && <CustomerFields doc={doc} set={set} customers={customers} pick={pickEntity} />}
             <F label="رمز العملة">
-              <select value={doc.currency} onChange={e => set({ currency: e.target.value })} className="w-full h-10 border border-border rounded-md px-2 bg-background">
+              <select value={doc.currency} onChange={e => { const cur = e.target.value; set({ currency: cur, lines: doc.lines.map(l => { const it = findItem(l.itemNumber); return it ? { ...l, unitCost: costIn(it, l.unit, l.warehouse, cur) } : l; }) }); }} className="w-full h-10 border border-border rounded-md px-2 bg-background">
                 {currencies.map(c => <option key={c.id} value={c.symbol}>{c.symbol}</option>)}
               </select>
             </F>
