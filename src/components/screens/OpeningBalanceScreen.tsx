@@ -197,6 +197,7 @@ export function OpeningBalanceScreen() {
     <div className="flex flex-col h-full overflow-hidden min-h-0">
       <div className="shrink-0 px-4 pt-2">
         <ActionToolbar
+          iconLayout
           onAdd={() => setIsAdding(true)}
           onEdit={selectedBalance ? handleEdit : undefined}
           onDelete={selectedBalance ? handleDelete : undefined}

@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Plus, Trash2, Edit, Download, Copy, Search, FileSpreadsheet, Info, Calculator as CalculatorIcon } from 'lucide-react';
 import { Calculator } from '@/components/Calculator';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   Dialog,
   DialogContent,
@@ -25,6 +26,8 @@ interface ActionToolbarProps {
   showCalculator?: boolean;
   importColumns?: string[];
   importTitle?: string;
+  iconLayout?: boolean;
+  onPrint?: () => void;
 }
 
 export function ActionToolbar({
@@ -40,10 +43,35 @@ export function ActionToolbar({
   showCalculator = false,
   importColumns = [],
   importTitle = 'استيراد من Excel',
+  iconLayout = false,
+  onPrint,
 }: ActionToolbarProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [showCalc, setShowCalc] = useState(false);
+  const [showSearch, setShowSearch] = useState(false);
+
+  const iconAction = (label: string, symbol: string, action?: () => void, active = false) => (
+    <Tooltip key={label}>
+      <TooltipTrigger asChild>
+        <span className="shrink-0 inline-flex">
+          <Button
+            variant="operation-icon"
+            size="operation-icon"
+            aria-label={label}
+            title={label}
+            disabled={!action}
+            onClick={action}
+            className={active ? 'bg-primary text-primary-foreground border-primary hover:bg-primary/90' : undefined}
+            aria-expanded={label === 'بحث' ? showSearch : undefined}
+          >
+            <span aria-hidden="true">{symbol}</span>
+          </Button>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -133,7 +161,18 @@ export function ActionToolbar({
       </Dialog>
       
       {/* Action buttons row */}
-      <div className="flex flex-wrap gap-2">
+      {iconLayout ? (
+        <div role="toolbar" aria-label="أزرار العمليات" className="flex flex-nowrap gap-2.5 overflow-x-auto py-1 scrollbar-thin">
+          {onDuplicate && showDuplicate && iconAction('إضافة من', '🔁', onDuplicate)}
+          {onAdd && iconAction('إضافة', '➕', onAdd)}
+          {onSearchChange && iconAction('بحث', '🔎', () => setShowSearch(value => !value), showSearch || !!searchValue)}
+          {iconAction('تعديل', '✏️', onEdit)}
+          {onPrint && iconAction('طباعة', '🖨️', onPrint)}
+          {onImport && iconAction('استيراد Excel', '📥', handleImportClick)}
+          {showCalculator && iconAction('آلة حاسبة', '🧮', () => setShowCalc(true))}
+          {iconAction('حذف', '🗑️', onDelete)}
+        </div>
+      ) : <div className="flex flex-wrap gap-2">
         {onAdd && (
           <Button onClick={onAdd} size="sm" variant="default">
             <Plus className="w-4 h-4" />
@@ -169,10 +208,10 @@ export function ActionToolbar({
             حذف
           </Button>
         )}
-      </div>
+      </div>}
 
       {/* Search row */}
-      {onSearchChange && (
+      {onSearchChange && (!iconLayout || showSearch || !!searchValue) && (
         <div className="relative">
           <Search className="absolute right-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input

@@ -264,6 +264,11 @@ export function VoucherScreen({ type }: VoucherScreenProps) {
     <div className="flex flex-col h-full overflow-hidden min-h-0">
       <div className="shrink-0 px-4 pt-2">
         <ActionToolbar
+          iconLayout
+          onPrint={() => {
+            if (selectedVoucher) handlePrint(selectedVoucher);
+            else toast.info('حدد السند المطلوب طباعته');
+          }}
           onAdd={() => {
             const typeVouchers = vouchers.filter(v => v.type === type);
             const existingNumbers = typeVouchers.map(v => v.voucherNumber);
