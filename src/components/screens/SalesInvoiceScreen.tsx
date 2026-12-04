@@ -53,9 +53,9 @@ export function SalesInvoiceScreen({ isReturn = false, onClose }: Props) {
     setLine(id, { itemNumber: it.number, itemName: it.name, unit: u, warehouse: w, stock: maxQ, unitCost: costIn(it, u, w, doc?.currency || ''), qty: w && line ? Math.min(line.qty, maxQ) : (line?.qty ?? 1) });
   };
   const pickItemText = (id: string, v: string) => {
-    const key = v.split(' - ')[0].trim();
-    const it = inv.items.find(i => i.number === key || i.name === v.trim() || `${i.number} - ${i.name}` === v);
-    if (it) applyItem(id, it); else setLine(id, { itemName: v, itemNumber: '' });
+    const t = v.trim();
+    const it = inv.items.find(i => i.number === t || i.name === t || `${i.number} - ${i.name}` === t);
+    if (it) applyItem(id, it); else setLine(id, { itemNumber: v });
   };
   const setQty = (id: string, q: number) => {
     const l = doc?.lines.find(x => x.id === id);
@@ -195,12 +195,12 @@ export function SalesInvoiceScreen({ isReturn = false, onClose }: Props) {
           <datalist id="payList">{payEntities.map(e => <option key={e.id} value={e.entityNumber}>{e.entityName}</option>)}</datalist>
           <datalist id="payNames">{payEntities.map(e => <option key={e.id} value={e.entityName} />)}</datalist>
           <datalist id="custList">{customers.map(e => <option key={e.id} value={e.entityNumber}>{e.entityName}</option>)}</datalist>
-          <datalist id="itemsList">{inv.items.map(i => <option key={i.id} value={`${i.number} - ${i.name}`} />)}</datalist>
+          <datalist id="itemsList">{inv.items.map(i => <option key={`n${i.id}`} value={i.number}>{i.name}</option>)}{inv.items.map(i => <option key={`s${i.id}`} value={i.name} />)}</datalist>
           <datalist id="custNames">{customers.map(e => <option key={e.id} value={e.entityName} />)}</datalist>
 
           <div className="overflow-auto border border-border rounded-md">
             <table className="text-[13px] border-collapse min-w-[900px] w-full">
-              <thead><tr>{['…', 'الصنف', 'رقم الصنف', 'اسم الصنف', 'الوحدة', 'المخزون', 'الكمية', 'تكلفة الوحدة', 'سعر الوحدة', 'الخصم', 'الإجمالي'].map(h => <th key={h} className="sticky top-0 bg-[#87CEEB] text-black border border-border p-1 whitespace-nowrap">{h}</th>)}</tr></thead>
+              <thead><tr>{['…', 'رقم الصنف', 'اسم الصنف', 'الوحدة', 'المخزون', 'الكمية', 'تكلفة الوحدة', 'سعر الوحدة', 'الخصم', 'الإجمالي'].map(h => <th key={h} className="sticky top-0 bg-[#87CEEB] text-black border border-border p-1 whitespace-nowrap">{h}</th>)}</tr></thead>
               <tbody>
                 {doc.lines.map(l => (
                   <tr key={l.id} className={isBelowCost(l) ? 'bg-destructive/10' : ''}>
@@ -213,8 +213,7 @@ export function SalesInvoiceScreen({ isReturn = false, onClose }: Props) {
                         </div>
                       )}
                     </td>
-                    <td className="border border-border p-0 min-w-[160px]"><input list="itemsList" aria-label="بحث الصنف" placeholder="ابحث برقم أو اسم" value={l.itemNumber ? `${l.itemNumber} - ${l.itemName}` : l.itemName} onChange={e => pickItemText(l.id, e.target.value)} className="w-full h-9 px-1 bg-transparent text-center outline-none" /></td>
-                    <td className="border border-border p-1 text-center bg-secondary/50">{l.itemNumber}</td>
+                    <td className="border border-border p-0 min-w-[110px]"><input list="itemsList" aria-label="رقم الصنف" placeholder="ابحث برقم أو اسم" value={l.itemNumber} onChange={e => pickItemText(l.id, e.target.value)} className="w-full h-9 px-1 bg-transparent text-center outline-none" /></td>
                     <td className="border border-border p-1 text-center bg-secondary/50 min-w-[120px]">{l.itemName}</td>
                     {(() => { const it = findItem(l.itemNumber); const st = it ? stockFor(it) : {}; const f = it ? (unitFactors(it.units)[l.unit] || 1) : 1; return <>
                       <td className="border border-border p-0 min-w-[80px]">{it ? <select aria-label="الوحدة" value={l.unit} onChange={e => applyItem(l.id, it, e.target.value, l.warehouse)} className="w-full h-9 bg-transparent">{it.units.map(u => <option key={u.unit} value={u.unit}>{u.unit}</option>)}</select> : <input value={l.unit} onChange={e => setLine(l.id, { unit: e.target.value })} className="w-full h-9 px-1 bg-transparent text-center outline-none" />}</td>
