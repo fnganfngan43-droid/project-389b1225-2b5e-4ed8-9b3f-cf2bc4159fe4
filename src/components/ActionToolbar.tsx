@@ -98,7 +98,7 @@ export function ActionToolbar({
   };
 
   return (
-    <div className="space-y-3 p-4 bg-card border-b border-border">
+    <div className={iconLayout ? 'space-y-2 p-2 bg-card border-b border-border' : 'space-y-3 p-4 bg-card border-b border-border'}>
       {/* Hidden file input */}
       <input
         ref={fileInputRef}
@@ -162,7 +162,7 @@ export function ActionToolbar({
       
       {/* Action buttons row */}
       {iconLayout ? (
-        <div role="toolbar" aria-label="أزرار العمليات" className="flex flex-nowrap gap-2.5 overflow-x-auto py-1 scrollbar-thin">
+        <div role="toolbar" aria-label="أزرار العمليات" className="flex flex-nowrap gap-1 overflow-x-auto scrollbar-thin">
           {onDuplicate && showDuplicate && iconAction('إضافة من', '🔁', onDuplicate)}
           {onAdd && iconAction('إضافة', '➕', onAdd)}
           {onSearchChange && iconAction('بحث', '🔎', () => setShowSearch(value => !value), showSearch || !!searchValue)}

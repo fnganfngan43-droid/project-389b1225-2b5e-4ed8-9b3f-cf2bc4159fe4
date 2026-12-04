@@ -18,7 +18,7 @@ const buttonVariants = cva(
         success: "bg-success text-success-foreground hover:bg-success/90 shadow-soft",
         warning: "bg-warning text-warning-foreground hover:bg-warning/90 shadow-soft",
         accent: "bg-accent text-accent-foreground hover:bg-accent/90 shadow-soft",
-        "operation-icon": "border-[3px] border-primary/50 bg-card text-foreground hover:border-primary hover:bg-secondary rounded-[24px] shadow-none disabled:opacity-50",
+        "operation-icon": "border-2 border-primary/50 bg-card text-foreground hover:border-primary hover:bg-secondary rounded-lg shadow-none disabled:opacity-50",
       },
       size: {
         default: "h-11 px-5 py-2",
@@ -28,7 +28,7 @@ const buttonVariants = cva(
         icon: "h-10 w-10",
         "icon-lg": "h-12 w-12",
         "icon-sm": "h-8 w-8",
-        "operation-icon": "h-[72px] w-[72px] shrink-0 p-0 text-[36px] leading-none sm:h-[88px] sm:w-[88px] sm:text-[44px]",
+        "operation-icon": "h-10 w-10 shrink-0 p-0 text-lg leading-none",
       },
     },
     defaultVariants: {
