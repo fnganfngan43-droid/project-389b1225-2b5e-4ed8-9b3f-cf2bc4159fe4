@@ -50,6 +50,11 @@ export function useInventory() {
 /** Next auto number starting at 1. */
 export const nextNumber = (nums: string[]) => String(nums.reduce((m, n) => Math.max(m, parseInt(n) || 0), 0) + 1);
 
+/** Configured exchange rate for the selected opening-stock currency. */
+export function openingStockRate(currencies: Array<{ symbol: string; exchangeRate?: number }>, symbol: string): number {
+  return currencies.find(c => c.symbol === symbol)?.exchangeRate ?? 1;
+}
+
 /** How many smallest units each unit contains. Pack of each row = count of the previous unit. */
 export function unitFactors(units: ItemUnit[]): Record<string, number> {
   const out: Record<string, number> = {}; let f = 1;

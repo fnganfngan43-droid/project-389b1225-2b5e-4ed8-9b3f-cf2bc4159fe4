@@ -1,11 +1,17 @@
 import { describe, test as it } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { itemMovements, toBaseQty, unitFactors, validateUnits, Item } from './inventory';
+import { itemMovements, openingStockRate, toBaseQty, unitFactors, validateUnits, Item } from './inventory';
 
 const item: Item = { id: 'i', number: 'A1', name: 'x', mainGroupId: '', subGroupId: '', detailGroupId: '', units: [
   { unit: 'حبة', pack: 1, level: 'أصغر مستوى' }, { unit: 'درزن', pack: 12, level: 'وحدة البيع' }, { unit: 'طرد', pack: 24, level: 'وحدة الشراء' }] };
 
 describe('inventory', () => {
+  it('uses the selected currency exchange rate and defaults missing rates to 1', () => {
+    const currencies = [{ symbol: 'ر.ي', exchangeRate: 1 }, { symbol: '$', exchangeRate: 450 }];
+    assert.equal(openingStockRate(currencies, '$'), 450);
+    assert.equal(openingStockRate(currencies, 'ر.ي'), 1);
+    assert.equal(openingStockRate(currencies, '€'), 1);
+  });
   it('dozen = 12 pieces, carton = 24 dozens = 288 pieces', () => {
     assert.deepEqual(unitFactors(item.units), { 'حبة': 1, 'درزن': 12, 'طرد': 288 });
     assert.equal(toBaseQty(item, 'طرد', 2), 576);

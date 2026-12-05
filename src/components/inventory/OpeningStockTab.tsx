@@ -4,7 +4,7 @@ import { useAccounting } from '@/contexts/AccountingContext';
 import { parseExcelFile } from '@/utils/excelImport';
 import { printHTML } from '@/utils/webviewPrint';
 import { escapeHtml } from '@/utils/htmlEscape';
-import { OpeningLine, OpeningStock, nextNumber, uid, useInventory } from '@/utils/inventory';
+import { OpeningLine, OpeningStock, nextNumber, openingStockRate, uid, useInventory } from '@/utils/inventory';
 import { Bar, Btn, DataTable, Field, Panel, Sel, inputCls } from './kit';
 
 const lineTotal = (l: OpeningLine) => l.qty * l.unitCost;
@@ -25,7 +25,10 @@ export function OpeningStockTab() {
     const it = data.items.find(i => i.number === v || i.name === v);
     setLine(id, it ? { itemNumber: it.number, itemName: it.name, unit: it.units[0]?.unit || '' } : { itemNumber: v, itemName: '' });
   };
-  const blank = (): OpeningStock => ({ id: uid(), number: nextNumber(data.openings.map(o => o.number)), date: new Date().toISOString().split('T')[0], warehouse: data.warehouses[0]?.name || '', currency: data.warehouses[0]?.currency || currencies[0]?.symbol || '', rate: 1, reference: '', description: 'مخزون افتتاحي', lines: [newLine()] });
+  const blank = (): OpeningStock => {
+    const currency = data.warehouses[0]?.currency || currencies[0]?.symbol || '';
+    return { id: uid(), number: nextNumber(data.openings.map(o => o.number)), date: new Date().toISOString().split('T')[0], warehouse: data.warehouses[0]?.name || '', currency, rate: openingStockRate(currencies, currency), reference: '', description: 'مخزون افتتاحي', lines: [newLine()] };
+  };
   const save = () => {
     if (!f) return;
     if (!f.warehouse && data.settings.requireWarehouse) return toast.error('اختر المخزون');
@@ -74,8 +77,11 @@ export function OpeningStockTab() {
       <input ref={fileRef} type="file" accept=".xlsx,.xls" hidden onChange={e => { const x = e.target.files?.[0]; if (x) doImport(x); e.target.value = ''; }} />
       <Field label="الرقم"><input className={inputCls} value={f.number} disabled /></Field>
       <Field label="التاريخ"><input type="date" className={inputCls} value={f.date} onChange={e => setF({ ...f, date: e.target.value })} /></Field>
-      <Field label="المخزون"><Sel value={f.warehouse} placeholder="اختر" onChange={v => setF({ ...f, warehouse: v, currency: data.warehouses.find(w => w.name === v)?.currency || f.currency })} options={data.warehouses.map(w => w.name)} /></Field>
-      <Field label="العملة"><Sel value={f.currency} onChange={v => setF({ ...f, currency: v })} options={currencies.map(c => ({ value: c.symbol, label: c.name }))} /></Field>
+      <Field label="المخزون"><Sel value={f.warehouse} placeholder="اختر" onChange={v => {
+        const currency = data.warehouses.find(w => w.name === v)?.currency || f.currency;
+        setF({ ...f, warehouse: v, currency, rate: openingStockRate(currencies, currency) });
+      }} options={data.warehouses.map(w => w.name)} /></Field>
+      <Field label="العملة"><Sel value={f.currency} onChange={v => setF({ ...f, currency: v, rate: openingStockRate(currencies, v) })} options={currencies.map(c => ({ value: c.symbol, label: c.name }))} /></Field>
       <Field label="سعر الصرف"><input type="number" className={inputCls} value={f.rate} onChange={e => setF({ ...f, rate: Number(e.target.value) || 1 })} /></Field>
       <Field label="المبلغ المحلي"><input className={inputCls} disabled value={(docTotal(f) * f.rate).toLocaleString()} /></Field>
       <Field label="المرجع"><input className={inputCls} value={f.reference} onChange={e => setF({ ...f, reference: e.target.value })} /></Field>
