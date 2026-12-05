@@ -201,18 +201,31 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
 
   // Async hydrate from encrypted storage on mount
   useEffect(() => {
-    (async () => {
-      const storedData = await loadFromStorage();
-      if (storedData) {
+    let cancelled = false;
+
+    const hydrate = async () => {
+      try {
+        const storedData = await loadFromStorage();
+        if (!storedData || cancelled) return;
+
         if (storedData.password != null) {
           if (!isHashedPassword(storedData.password)) {
-            // Auto-migrate legacy plaintext passwords to PBKDF2 hash
-            const hashed = await hashPassword(storedData.password);
-            setPasswordStateRaw(hashed);
-          } else {
+            try {
+              // Auto-migrate legacy plaintext passwords to PBKDF2 hash.
+              const hashed = await hashPassword(storedData.password);
+              if (!cancelled) setPasswordStateRaw(hashed);
+            } catch (error) {
+              // Older Android WebViews may not provide Web Crypto. Keep the
+              // existing password readable so startup never remains blocked.
+              console.error('Password migration failed:', error);
+              if (!cancelled) setPasswordStateRaw(storedData.password);
+            }
+          } else if (!cancelled) {
             setPasswordStateRaw(storedData.password);
           }
         }
+
+        if (cancelled) return;
         if (storedData.settings) setSettings(storedData.settings);
         if (storedData.accounts) setAccounts(storedData.accounts);
         if (storedData.groups) setGroups(storedData.groups);
@@ -226,10 +239,18 @@ export function AccountingProvider({ children }: { children: ReactNode }) {
         if (storedData.reconciliations) setReconciliations(storedData.reconciliations);
         if (storedData.chartAccounts?.length) setChartAccounts(storedData.chartAccounts);
         if (storedData.analyticEntities) setAnalyticEntities(storedData.analyticEntities);
+      } catch (error) {
+        console.error('Error hydrating accounting data:', error);
+      } finally {
+        if (!cancelled) {
+          hydratedRef.current = true;
+          setIsReady(true);
+        }
       }
-      hydratedRef.current = true;
-      setIsReady(true);
-    })();
+    };
+
+    hydrate();
+    return () => { cancelled = true; };
   }, []);
 
   // Wrap setPassword: hash plaintext before storing
