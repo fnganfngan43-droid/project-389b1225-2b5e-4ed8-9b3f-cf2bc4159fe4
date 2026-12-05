@@ -31,7 +31,7 @@ function detectInstalled(): boolean {
   }
   // Generic WebView signals (AppsGeyser / Capacitor / Android WebView)
   const ua = navigator.userAgent || '';
-  if (/wv|WebView|AppGeyser|Capacitor/i.test(ua)) {
+  if (/AppGeyser|Capacitor/i.test(ua)) {
     return true;
   }
   return false;
