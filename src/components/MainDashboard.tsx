@@ -7,6 +7,7 @@ import { VoucherScreen } from '@/components/screens/VoucherScreen';
 import { SalesScreen } from '@/components/screens/SalesScreen';
 import { OpeningBalanceScreen } from '@/components/screens/OpeningBalanceScreen';
 import { ReportsScreen } from '@/components/screens/ReportsScreen';
+import { ReportsHubScreen } from '@/components/screens/ReportsHubScreen';
 import { DiscountScreen } from '@/components/screens/DiscountScreen';
 import { CurrencyExchangeScreen } from '@/components/screens/CurrencyExchangeScreen';
 import { CurrencyManagementScreen } from '@/components/screens/CurrencyManagementScreen';
@@ -129,6 +130,14 @@ export function MainDashboard() {
     return (
       <div className="h-screen bg-background flex flex-col overflow-hidden">
         <SalesHubScreen onBack={() => setActiveScreen('home')} />
+      </div>
+    );
+  }
+
+  if (activeScreen === 'reports') {
+    return (
+      <div className="h-screen bg-background flex flex-col overflow-hidden">
+        <ReportsHubScreen onBack={() => setActiveScreen('home')} />
       </div>
     );
   }

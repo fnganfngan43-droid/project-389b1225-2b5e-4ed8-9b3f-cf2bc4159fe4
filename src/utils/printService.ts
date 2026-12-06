@@ -1290,3 +1290,17 @@ function injectPageNumbers(win: Window) {
     console.warn('Could not inject page numbers:', e);
   }
 }
+
+/** Generic A4 table report with the shared header, used by the reports hub tabs. */
+export function printTableReport({ title, info, columns, rows, settings }: { title: string; info: { label: string; value: string }[]; columns: string[]; rows: (string | number)[][]; settings: Settings }) {
+  const body = rows.map(r => `<tr>${r.map(c => `<td style="text-align:center;">${e(typeof c === 'number' ? c.toLocaleString() : c)}</td>`).join('')}</tr>`).join('');
+  openPrintWindow(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><title>${e(title)}</title>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<style>${getCommonStyles()}${getReportPrintStyles()}</style></head><body>
+<div class="page-frame"></div><div class="page-border"><div class="print-container"><table class="print-doc">
+<thead><tr><td>${buildHeaderBlock(settings)}<div class="report-info-wrapper"><div class="voucher-type">${e(title)}</div>
+${info.map(i => `<div class="info-row"><span class="info-label">${e(i.label)}:</span><span class="info-value">${e(i.value)}</span></div>`).join('')}</div></td></tr></thead>
+<tfoot><tr><td><div class="page-footer-content"><span>تاريخ الطباعة: ${new Date().toLocaleDateString('ar-EG')}</span><span style="margin:0 15px;">|</span><span class="page-number-text">صفحة <span class="current-page"></span> من <span class="total-pages"></span></span></div></td></tr></tfoot>
+<tbody><tr><td><div class="content" style="padding:10px 15px;"><table class="report-table"><thead><tr>${columns.map(c => `<th>${e(c)}</th>`).join('')}</tr></thead><tbody>${body || `<tr><td colspan="${columns.length}" style="text-align:center;">لا توجد بيانات</td></tr>`}</tbody></table></div></td></tr></tbody>
+</table></div></div></body></html>`);
+}
