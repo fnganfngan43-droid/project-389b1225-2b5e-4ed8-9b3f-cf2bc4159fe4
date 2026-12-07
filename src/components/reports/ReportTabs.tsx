@@ -22,7 +22,7 @@ function Shell({ title, filters, columns, rows, info }: { title: string; filters
         <Btn onClick={() => printTableReport({ title, info, columns, rows, settings })}><Printer className="w-4 h-4 ml-1" />طباعة</Btn>
       </div>
     </div>
-    <DataTable cols={columns.map((label, i) => ({ label, render: (x: { r: Cell[] }) => typeof x.r[i] === 'number' ? fmt(x.r[i] as number) : x.r[i] }))} rows={data} />
+    <DataTable<{ id: string; r: Cell[] }> cols={columns.map((label, i) => ({ label, render: (x: { r: Cell[] }) => typeof x.r[i] === 'number' ? fmt(x.r[i] as number) : x.r[i] }))} rows={data} />
   </div>;
 }
 const Txt = ({ value, onChange, type = 'text', placeholder }: { value: string; onChange: (v: string) => void; type?: string; placeholder?: string }) =>
